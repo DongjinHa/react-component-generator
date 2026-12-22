@@ -1,4 +1,5 @@
 // 업스트림 SSE 스트림을 파싱하는 순수 함수들. 부수효과가 없어 단위 테스트가 가능하다.
+import { TRUNCATED_MESSAGE } from './errors';
 
 /** 청크를 받아 완성된 `data:` 줄의 페이로드 목록을 반환한다. 잘린 줄은 다음 호출로 이월한다. */
 export function createSseParser(): (chunk: string) => string[] {
@@ -40,7 +41,7 @@ export function extractGoogleText(data: string): string {
   };
   const candidate = chunk.candidates?.[0];
   if (candidate?.finishReason === 'MAX_TOKENS') {
-    throw new Error('생성된 코드가 너무 길어 잘렸습니다. 더 간단한 컴포넌트를 요청해주세요.');
+    throw new Error(TRUNCATED_MESSAGE);
   }
   return candidate?.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
 }
