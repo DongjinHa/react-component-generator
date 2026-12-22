@@ -40,6 +40,7 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
     setIsLoading(true);
     setError(null);
     setStreamingCode('');
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
     try {
       const res = await fetch('/api/generate/stream', {
@@ -53,9 +54,18 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
         throw new Error(data.error || 'Failed to generate component');
       }
 
-      const parse = createNdjsonParser();
+      const parseLines = createNdjsonParser();
+      // 깨진 줄의 SyntaxError 원문은 숨기고 고정 문구로 바꾼다.
+      const parse = (chunk: string): StreamEvent[] => {
+        try {
+          return parseLines(chunk) as StreamEvent[];
+        } catch {
+          throw new Error('응답을 해석하지 못했습니다. 다시 시도해주세요.');
+        }
+      };
       const decoder = new TextDecoder();
-      const reader = res.body.getReader();
+      reader = res.body.getReader();
+      const activeReader = reader;
       let accumulated = '';
       let finalCode: string | null = null;
 
@@ -73,12 +83,12 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
       };
 
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await activeReader.read();
         if (done) break;
-        handle(parse(decoder.decode(value, { stream: true })) as StreamEvent[]);
+        handle(parse(decoder.decode(value, { stream: true })));
       }
       // 개행 없이 끝난 마지막 줄과 디코더 잔여 바이트를 비운다.
-      handle(parse(decoder.decode() + '\n') as StreamEvent[]);
+      handle(parse(decoder.decode() + '\n'));
 
       if (finalCode === null) {
         throw new Error('응답이 중간에 끊겼습니다. 다시 시도해주세요.');
@@ -96,6 +106,8 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
       const message = err instanceof Error ? err.message : 'Unknown error';
       setError(message);
     } finally {
+      // 에러로 중단했을 때 서버가 스트림을 끝까지 쓰며 자리를 잡고 있지 않도록 읽기를 취소한다.
+      reader?.cancel().catch(() => {});
       inFlightRef.current = false;
       setStreamingCode(null);
       setIsLoading(false);
