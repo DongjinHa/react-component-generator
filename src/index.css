@@ -1,0 +1,46 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: light;
+  font-synthesis: none;
+  --font-ui: 'Galmuri11', 'Galmuri9', 'Malgun Gothic', system-ui, sans-serif;
+  --font-code: 'GalmuriMono11', 'D2Coding', Consolas, monospace;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #1a1a2e;
+  background-color: #1f6f78;
+  /* 2px 체커 디더링 바탕화면 */
+  background-image: conic-gradient(
+    #1f6f78 25%,
+    #1b656d 0 50%,
+    #1f6f78 0 75%,
+    #1b656d 0
+  );
+  background-size: 4px 4px;
+  image-rendering: pixelated;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #1a1a2e;
+  color: #ffcf33;
+}
