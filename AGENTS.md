@@ -15,6 +15,7 @@ Immutable:
 
 - API 키 값을 클라이언트 응답, 로그, 커밋에 노출하지 않는다. `/api/config`는 키 존재 여부(boolean)만 반환한다 (`server/index.ts:150-153`). `ENV_KEYS` 값을 응답에 넣지 않는다.
 - `.env`는 커밋하지 않는다 (`.gitignore:32`). 키는 서버에서 `process.env`로만 읽는다 (`server/index.ts:59-62`).
+- 민감 파일(`.env`, `.env.*`, `*credential*`, `*secret*`, `*.pem`, `*.key`, `.aws/`, `.ssh/` 등)은 읽기·수정·셸 우회(`cat`, `type`, `Get-Content`, `grep`, `printenv`, `env`)를 모두 하지 않는다. `.claude/settings.json`의 `permissions.deny`가 차단하며, 거부되면 다른 도구나 스크립트로 우회하지 않고 사용자에게 알린다. 규칙을 바꾸면 `permissions.deny`와 이 항목을 함께 수정한다.
 - 생성 코드가 미리보기에서 동작하려면 `react-live` noInline 모드의 제약(import 금지, `render()` 호출 필수, 순수 JS)을 지켜야 한다. 세부는 `server/AGENTS.md` 참고.
 
 Do's & Don'ts:
