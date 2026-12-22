@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import type { GeneratedComponent } from '../types';
 import { LivePreview } from './LivePreview';
 import { CodeView } from './CodeView';
@@ -12,7 +12,14 @@ interface ComponentCardProps {
 
 type Tab = 'preview' | 'code';
 
-export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: ComponentCardProps) {
+// 스트리밍 중 델타마다 App이 리렌더돼도 기존 카드는 다시 그리지 않도록 memo로 감싼다.
+// (onRemove/onRegenerate는 App에서 안정된 참조로 넘겨야 효과가 있다.)
+export const ComponentCard = memo(function ComponentCard({
+  component,
+  onRemove,
+  onRegenerate,
+  isLoading,
+}: ComponentCardProps) {
   const [activeTab, setActiveTab] = useState<Tab>('preview');
   const [previewKey, setPreviewKey] = useState(0);
   const createdAt = component.createdAt.toLocaleTimeString('ko-KR', {
@@ -78,4 +85,4 @@ export function ComponentCard({ component, onRemove, onRegenerate, isLoading }: 
       </div>
     </div>
   );
-}
+});

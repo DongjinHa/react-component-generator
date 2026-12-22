@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { PromptInput } from './components/PromptInput';
 import { ComponentCard } from './components/ComponentCard';
 import { StreamingCard } from './components/StreamingCard';
@@ -54,6 +54,14 @@ function App() {
     }
     generate(prompt, apiKey || undefined, provider);
   };
+
+  // 재생성 콜백은 참조를 고정하고 최신 handleGenerate를 ref로 호출한다.
+  // 그래야 스트리밍 중 App이 리렌더돼도 memo된 ComponentCard가 다시 그려지지 않는다.
+  const handleGenerateRef = useRef(handleGenerate);
+  useEffect(() => {
+    handleGenerateRef.current = handleGenerate;
+  });
+  const handleRegenerate = useCallback((prompt: string) => handleGenerateRef.current(prompt), []);
 
   const handleProviderChange = (newProvider: Provider) => {
     setProvider(newProvider);
@@ -180,7 +188,7 @@ function App() {
               key={component.id}
               component={component}
               onRemove={removeComponent}
-              onRegenerate={handleGenerate}
+              onRegenerate={handleRegenerate}
               isLoading={isLoading}
             />
           ))}

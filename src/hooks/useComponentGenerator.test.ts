@@ -159,4 +159,88 @@ describe('useComponentGenerator 스트리밍', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('한 청크에 여러 줄이 묶여 와도 모두 누적한다', async () => {
+    const body = '{"type":"delta","text":"a"}\n{"type":"delta","text":"b"}\n{"type":"done","code":"ab"}\n';
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(result.current.components[0].code).toBe('ab');
+  });
+
+  it('줄과 한글 바이트가 청크 경계에서 쪼개져도 온전히 복원한다', async () => {
+    const bytes = new TextEncoder().encode('{"type":"done","code":"한글"}\n');
+    const cut = bytes.indexOf(0xed) + 1; // '한' 3바이트 중간
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, cut));
+        controller.enqueue(bytes.slice(cut));
+        controller.close();
+      },
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.components[0].code).toBe('한글');
+  });
+
+  it('done 없이 스트림이 끝나면 끊김 에러를 표시하고 컴포넌트를 추가하지 않는다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(ndjsonResponse([{ type: 'delta', text: 'const A' }])),
+    );
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(result.current.error).toContain('중간에 끊겼습니다');
+    expect(result.current.components).toHaveLength(0);
+  });
+
+  it('깨진 줄이 와도 파싱 에러 원문 대신 고정 문구를 표시한다', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('not-json\n')));
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(result.current.error).toBe('응답을 해석하지 못했습니다. 다시 시도해주세요.');
+    expect(result.current.streamingCode).toBeNull();
+  });
+
+  it('에러로 끝난 뒤에는 다시 generate를 호출할 수 있다', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(ndjsonResponse([{ type: 'error', error: '실패' }]))
+      .mockResolvedValueOnce(ndjsonResponse([{ type: 'done', code: 'render(<ok/>)' }]));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.components[0].code).toBe('render(<ok/>)');
+  });
+
+  it('에러로 끝나면 응답 스트림 읽기를 취소해 서버가 자리를 놓게 한다', async () => {
+    const onCancel = vi.fn();
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"type":"error","error":"실패"}\n'));
+      },
+      cancel: onCancel,
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body)));
+    const { result } = renderHook(() => useComponentGenerator());
+
+    await act(() => result.current.generate('버튼', undefined, 'google'));
+
+    expect(result.current.error).toBe('실패');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
 });
