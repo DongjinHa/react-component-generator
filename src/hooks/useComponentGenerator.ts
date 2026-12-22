@@ -1,14 +1,22 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import type { GeneratedComponent, Provider } from '../types';
 import { usePersistentState } from './usePersistentState';
 import { decodeComponents, encodeComponents } from '../utils/storageCodecs';
 import { STORAGE_KEYS } from '../utils/storageKeys';
+import { createNdjsonParser } from '../utils/ndjson';
 
 const componentsCodec = { decode: decodeComponents, encode: encodeComponents };
+
+type StreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'done'; code: string }
+  | { type: 'error'; error: string };
 
 interface UseComponentGeneratorReturn {
   components: GeneratedComponent[];
   isLoading: boolean;
+  /** 생성 중에는 지금까지 받은 코드(시작 직후 ''), 생성 중이 아니면 null. */
+  streamingCode: string | null;
   error: string | null;
   generate: (prompt: string, apiKey: string | undefined, provider: Provider) => Promise<void>;
   removeComponent: (id: string) => void;
@@ -22,29 +30,64 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
     componentsCodec,
   );
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingCode, setStreamingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
 
   const generate = useCallback(async (prompt: string, apiKey: string | undefined, provider: Provider) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsLoading(true);
     setError(null);
+    setStreamingCode('');
 
     try {
-      const res = await fetch('/api/generate', {
+      const res = await fetch('/api/generate/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt, ...(apiKey && { apiKey }), provider }),
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Failed to generate component');
+      }
+
+      const parse = createNdjsonParser();
+      const decoder = new TextDecoder();
+      const reader = res.body.getReader();
+      let accumulated = '';
+      let finalCode: string | null = null;
+
+      const handle = (events: StreamEvent[]) => {
+        for (const event of events) {
+          if (event.type === 'delta') {
+            accumulated += event.text;
+            setStreamingCode(accumulated);
+          } else if (event.type === 'done') {
+            finalCode = event.code;
+          } else if (event.type === 'error') {
+            throw new Error(event.error);
+          }
+        }
+      };
+
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        handle(parse(decoder.decode(value, { stream: true })) as StreamEvent[]);
+      }
+      // 개행 없이 끝난 마지막 줄과 디코더 잔여 바이트를 비운다.
+      handle(parse(decoder.decode() + '\n') as StreamEvent[]);
+
+      if (finalCode === null) {
+        throw new Error('응답이 중간에 끊겼습니다. 다시 시도해주세요.');
       }
 
       const newComponent: GeneratedComponent = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         prompt,
-        code: data.code,
+        code: finalCode,
         createdAt: new Date(),
       };
 
@@ -53,6 +96,8 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
       const message = err instanceof Error ? err.message : 'Unknown error';
       setError(message);
     } finally {
+      inFlightRef.current = false;
+      setStreamingCode(null);
       setIsLoading(false);
     }
   }, [setComponents]);
@@ -65,5 +110,5 @@ export function useComponentGenerator(): UseComponentGeneratorReturn {
     setComponents([]);
   }, [setComponents]);
 
-  return { components, isLoading, error, generate, removeComponent, clearAll };
+  return { components, isLoading, streamingCode, error, generate, removeComponent, clearAll };
 }

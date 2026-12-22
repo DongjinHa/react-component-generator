@@ -729,3 +729,27 @@
     width: 60%;
   }
 }
+
+/* ───────── 스트리밍 카드 ───────── */
+.streaming-card {
+  margin-bottom: 28px;
+}
+
+.code-block--streaming {
+  max-height: 420px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.streaming-hint {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.tab:disabled {
+  background: var(--platinum-deep);
+  color: var(--ink);
+  cursor: not-allowed;
+  opacity: 0.55;
+}

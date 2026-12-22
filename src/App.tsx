@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { PromptInput } from './components/PromptInput';
 import { ComponentCard } from './components/ComponentCard';
+import { StreamingCard } from './components/StreamingCard';
 import { useComponentGenerator } from './hooks/useComponentGenerator';
 import { usePersistentState } from './hooks/usePersistentState';
 import { decodeApiKeys, decodeProvider } from './utils/storageCodecs';
@@ -34,7 +35,7 @@ function App() {
     anthropic: false,
     google: false,
   });
-  const { components, isLoading, error, generate, removeComponent, clearAll } =
+  const { components, isLoading, streamingCode, error, generate, removeComponent, clearAll } =
     useComponentGenerator();
 
   useEffect(() => {
@@ -154,7 +155,7 @@ function App() {
           </div>
         )}
 
-        {components.length === 0 && !isLoading && (
+        {components.length === 0 && streamingCode === null && (
           <div className="empty-state">
             <div className="titlebar"><span className="titlebar-title">빈 폴더</span></div>
             <div className="empty-body">
@@ -171,15 +172,7 @@ function App() {
           </div>
         )}
 
-        {isLoading && (
-          <div className="loading-card" role="status">
-            <div className="titlebar"><span className="titlebar-title">생성 중</span></div>
-            <div className="window-body">
-              <p>컴포넌트를 생성하고 있습니다...</p>
-              <div className="progress" aria-hidden="true"><span /></div>
-            </div>
-          </div>
-        )}
+        {streamingCode !== null && <StreamingCard code={streamingCode} />}
 
         <div className="results-grid">
           {components.map((component) => (
