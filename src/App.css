@@ -355,6 +355,48 @@
   border-color: var(--danger);
 }
 
+.prompt-history {
+  margin-top: 20px;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.history-header .examples-label {
+  margin-bottom: 0;
+}
+
+.btn-clear-history {
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  color: var(--ink-soft);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.btn-clear-history:hover {
+  color: var(--danger);
+}
+
+.history-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.history-chip {
+  display: -webkit-box;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .prompt-examples {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -648,7 +690,8 @@
     width: 100%;
   }
 
-  .prompt-examples {
+  .prompt-examples,
+  .history-list {
     grid-template-columns: 1fr;
   }
 

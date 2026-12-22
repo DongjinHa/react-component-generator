@@ -27,7 +27,8 @@ React 19 + Vite 프런트엔드. `/api/generate`로 컴포넌트 코드를 받�
 
 - Hard Constraint: `LivePreview`는 `noInline`으로 실행한다 (`components/LivePreview.tsx:14`). 이 옵션을 빼면 서버가 만든 `render(...)` 형식의 코드가 동작하지 않는다.
 - Test Boundary: 접근성 이름에 묶인 문구 `컴포넌트 생성`, `생성 중...` (`PromptInput.tsx:53-55`)은 테스트가 조회 기준으로 쓴다 (`PromptInput.test.tsx:9,18,27`). 문구를 바꾸면 테스트도 함께 바꾼다.
-- Test Boundary: `App`, `ComponentCard`, `CodeView`, `LivePreview`, `useComponentGenerator`에는 테스트가 없다. 구조를 바꾸는 수정은 `bun run dev`로 화면에서 생성, 미리보기, 코드 탭, 재생성, 삭제를 확인한다.
+- Test Boundary: `ComponentCard`, `CodeView`, `LivePreview`에는 테스트가 없다. `App`은 설정 영속화(Provider, API 키)만, `useComponentGenerator`는 목록 영속화만 테스트한다. 생성 요청과 에러 흐름은 테스트가 없으므로 구조를 바꾸는 수정은 `bun run dev`로 화면에서 생성, 미리보기, 코드 탭, 재생성, 삭제를 확인한다.
 - Asymmetry: 미리보기 갱신(`↻`)은 `LivePreview`의 `key`를 올려 리마운트하는 방식이다 (`ComponentCard.tsx`의 `previewKey`). 상태를 위로 끌어올리거나 `key`를 제거하면 애니메이션 컴포넌트 재실행 기능이 깨진다.
-- Security Boundary: 사용자가 입력한 API 키는 `App.tsx` 상태에만 두고 요청 본문으로만 보낸다 (`useComponentGenerator.ts:26`). `localStorage` 등 영속 저장소나 로그에 쓰지 않는다. 입력 필드는 기본 `type="password"`를 유지한다 (`App.tsx`의 `showKey`).
+- Security Boundary: 사용자가 입력한 API 키는 Provider별로 `localStorage`(`rcg:apiKeys`)에 저장된다 (`App.tsx`의 `apiKeys`, 사용자 요청으로 도입). 키는 요청 본문으로만 서버에 보내고, 로그·URL·다른 저장소에 쓰지 않는다. 입력 필드는 기본 `type="password"`를 유지한다 (`App.tsx`의 `showKey`). 생성된 코드는 같은 출처에서 실행되므로(`LivePreview`) 저장된 키를 읽을 수 있다는 점을 염두에 두고, 생성 코드 실행 방식을 바꿀 때 격리를 먼저 검토한다.
+- Do: 영속 상태는 `usePersistentState`와 `storageKeys.ts`의 키 상수를 사용하고, 읽은 값은 `storageCodecs.ts`로 검증한다. `localStorage`를 직접 호출하지 않는다.
 - Double Defense: 키 누락은 클라이언트(`App.tsx`의 `handleGenerate` alert)와 서버(400 응답) 양쪽에서 검사한다. 한쪽만 바꿔 계약을 어긋나게 하지 않는다.

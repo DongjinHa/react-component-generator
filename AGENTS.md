@@ -28,7 +28,7 @@ Do's & Don'ts:
 
 - 비대칭: 모델 폴백(`withModelFallback`)과 `MAX_TOKENS` 잘림 감지는 Google 경로에만 있다 (`server/index.ts:123,134-136`). Anthropic 경로(`:68-96`)에는 둘 다 없다. Anthropic 쪽을 수정할 때 이 차이를 의도로 간주하고, 맞추려면 별도 변경으로 제안한다.
 - 비대칭: 서버의 `provider` 기본값은 `'anthropic'` (`server/index.ts:161`), UI의 초기 선택은 `'google'` (`src/App.tsx:16`)이다. 한쪽만 바꾸면 provider 누락 요청의 동작이 달라진다.
-- 테스트 경계: 테스트가 있는 곳은 `server/generator.ts`, `server/fallback.ts`, `PromptInput`뿐이다. `server/index.ts`(HTTP 핸들러, 외부 API 호출), `useComponentGenerator`, `LivePreview`, `ComponentCard`, `CodeView`는 테스트가 없다. 이 영역을 수정하면 수동 확인 또는 테스트 추가를 함께 한다.
+- 테스트 경계: 테스트가 있는 곳은 `server/generator.ts`, `server/fallback.ts`, `PromptInput`뿐이다. `server/index.ts`(HTTP 핸들러, 외부 API 호출), `LivePreview`, `ComponentCard`, `CodeView`는 테스트가 없다. `App`과 `useComponentGenerator`는 localStorage 영속화만 테스트한다. 이 영역을 수정하면 수동 확인 또는 테스트 추가를 함께 한다.
 - 이중 방어: 코드펜스 제거와 `render()` 주입은 시스템 프롬프트 지시(`server/index.ts:12,16`)와 후처리(`server/generator.ts:5,16`) 양쪽에서 막고 있다. 한쪽을 제거하면 모델 응답 변동 시 미리보기가 깨진다. 둘 다 유지한다.
 
 ## Project Context
